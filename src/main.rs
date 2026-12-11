@@ -14,6 +14,8 @@ mod platform;
 #[cfg(any(target_os = "macos", test))]
 mod process;
 #[cfg(any(target_os = "macos", test))]
+mod search;
+#[cfg(any(target_os = "macos", test))]
 mod secure_fs;
 #[cfg(any(target_os = "macos", test))]
 mod settings;

@@ -24,7 +24,7 @@ mac menu             # Searchable command menu
 mac battery          # Battery charge and health
 mac vol 50           # Set volume to 50%
 mac br 65            # Set display brightness to 65%
-mac keyboard br 30   # Set keyboard brightness to 30%
+mac kb br 30         # Set keyboard brightness to 30%
 mac pause            # Pause the current system media session
 mac play             # Resume playback
 mac weather          # Open Weather
@@ -32,7 +32,7 @@ mac calendar today   # Today's events
 mac doctor           # Check hardware support and permissions
 ```
 
-`vol` and `br` are short forms of `volume` and `brightness`. Percentages range
+`vol`, `br` and `kb` stand for `volume`, `brightness` and `keyboard`. Percentages range
 from 0 to 100. Use `mac vol up` or `mac vol down` to change volume by five points.
 Brightness controls require compatible hardware; open the MacBook lid for its
 keyboard backlight. Playback commands target the session selected by macOS.
@@ -42,6 +42,9 @@ keyboard backlight. Playback commands target the session selected by macOS.
 ```sh
 mac --help
 mac commands
+mac search list
+mac search exclude ~/Projects/scratch
+mac search include ~/Projects/scratch
 mac settings list
 mac settings set dock.autohide true
 mac battery --json

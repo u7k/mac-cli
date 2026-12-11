@@ -17,7 +17,7 @@ pub fn run() -> i32 {
     if std::env::args().nth(1).as_deref() == Some("__bridge") {
         return native::worker();
     }
-    let matches = cli::command().get_matches();
+    let matches = cli::parse(std::env::args_os()).unwrap_or_else(|e| e.exit());
     let mut path = Vec::new();
     let mut leaf = &matches;
     while let Some((name, next)) = leaf.subcommand() {
@@ -96,6 +96,9 @@ fn values(m: &ArgMatches, fields: &[&str]) -> Value {
     Value::Object(result)
 }
 fn level(op: &str, path: &[String], m: &ArgMatches, input: bool) -> Result<Value> {
+    native::call(op, level_args(op, path, m, input))
+}
+fn level_args(op: &str, path: &[String], m: &ArgMatches, input: bool) -> Value {
     let action = path
         .last()
         .map(String::as_str)
@@ -120,7 +123,7 @@ fn level(op: &str, path: &[String], m: &ArgMatches, input: bool) -> Result<Value
             args["display"] = json!(display);
         }
     }
-    native::call(op, args)
+    args
 }
 fn summary() -> Value {
     let mut result = Map::new();
@@ -154,6 +157,7 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
                 let family=path.first().cloned().unwrap_or_default();
                 let requirement=match family.as_str() {
                     "brightness"|"display"=>"Compatible display; private brightness API",
+                    "search"=>"Spotlight Search Privacy; private CoreServices API",
                     "keyboard"=>"Backlit keyboard or selectable input source",
                     "calendar"=>"Calendar permission",
                     "reminders"=>"Reminders permission",
@@ -298,6 +302,7 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
         ["appearance", "wallpaper"] => {
             native::call("wallpaper", json!({"path":absolute(text(m,"path"))?}))
         }
+        ["search", action] => crate::search::run(action, text(m, "path"), native::call),
         ["settings", "list"] => Ok(json!(settings::CATALOG
             .iter()
             .filter(|s| exp || !s.experimental)
@@ -816,7 +821,7 @@ fn menu() -> Result<Value> {
                 }
             }
         }
-        match cli::command().try_get_matches_from(&argv) {
+        match cli::parse(&argv) {
             Ok(matches) => {
                 let mut m = &matches;
                 while let Some((_, child)) = m.subcommand() {
@@ -838,6 +843,28 @@ fn menu() -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keyboard_alias_requests() {
+        for (line, action, value) in [
+            ("mac kb br", "get", 0),
+            ("mac kb br 30", "set", 30),
+            ("mac keyboard brightness 30", "set", 30),
+        ] {
+            let m = cli::parse(line.split_whitespace()).unwrap();
+            let k = m.subcommand_matches("keyboard").unwrap();
+            let b = k.subcommand_matches("brightness").unwrap();
+            assert_eq!(
+                level_args(
+                    "keyboard.brightness",
+                    &["keyboard".into(), "brightness".into()],
+                    b,
+                    false
+                ),
+                json!({"action":action,"value":value,"input":false})
+            );
+        }
+        assert!(cli::parse(["mac", "kb", "br", "101"]).is_err());
+    }
     #[test]
     fn calendar_dates_are_unambiguous() {
         assert!(validate_dates("2026-09-09T10:00:00+03:00", "2026-09-09T11:00:00+03:00").is_ok());

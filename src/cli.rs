@@ -22,7 +22,6 @@ fn group(name: &'static str, about: &'static str) -> Command {
 }
 fn level(name: &'static str, about: &'static str, mute: bool) -> Command {
     let mut c = leaf(name, about)
-        .args_conflicts_with_subcommands(true)
         .arg(
             Arg::new("percent")
                 .help("Set an absolute percentage from 0 to 100")
@@ -63,6 +62,26 @@ fn switch(name: &'static str, about: &'static str) -> Command {
         .subcommand(leaf("get", "Read the current state"))
         .subcommand(leaf("on", "Enable"))
         .subcommand(leaf("off", "Disable"))
+}
+
+pub fn parse<I, T>(args: I) -> clap::error::Result<clap::ArgMatches>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let matches = command().try_get_matches_from(args)?;
+    // clap's args_conflicts_with_subcommands also rejects global flags before actions.
+    let mut node = &matches;
+    while let Some((_, child)) = node.subcommand() {
+        if node.try_get_one::<u8>("percent").ok().flatten().is_some() {
+            return Err(clap::Error::raw(
+                clap::error::ErrorKind::ArgumentConflict,
+                "Use either a percentage or a level subcommand, not both.\n",
+            ));
+        }
+        node = child;
+    }
+    Ok(matches)
 }
 
 pub fn command() -> Command {
@@ -131,6 +150,7 @@ pub fn command() -> Command {
         )
         .subcommand(
             group("keyboard", "Control keyboard backlight and input sources")
+                .visible_alias("kb")
                 .subcommand(level("brightness", "Control keyboard backlight", false))
                 .subcommand(
                     group("source", "Manage keyboard input sources")
@@ -222,6 +242,16 @@ pub fn command() -> Command {
                         .arg(pos("mode").value_parser(["light", "dark", "auto"])),
                 )
                 .subcommand(leaf("wallpaper", "Set wallpaper on all screens").arg(pos("path"))),
+        )
+        .subcommand(
+            group("search", "Manage Spotlight Search Privacy")
+                .subcommand(leaf("list", "List folders excluded from Spotlight"))
+                .subcommand(
+                    leaf("exclude", "Exclude a folder from Spotlight indexing").arg(pos("path")),
+                )
+                .subcommand(
+                    leaf("include", "Remove a folder from Spotlight exclusions").arg(pos("path")),
+                ),
         )
         .subcommand(settings_command())
         .subcommand(
@@ -472,15 +502,52 @@ mod tests {
                     .try_get_matches_from(["mac", name, value])
                     .is_err());
             }
-            assert!(command()
-                .try_get_matches_from(["mac", name, "50", "up"])
-                .is_err());
+            assert!(parse(["mac", name, "50", "up"]).is_err());
             assert!(command().try_get_matches_from(["mac", name, "up"]).is_ok());
         }
         let m = command()
             .try_get_matches_from(["mac", "vol", "50", "--json"])
             .unwrap();
         assert_eq!(m.subcommand_name(), Some("volume"));
+    }
+    #[test]
+    fn level_options_preserve_actions() {
+        for args in [
+            ["mac", "br", "--display", "7", "set", "65"],
+            ["mac", "br", "set", "65", "--display", "7"],
+        ] {
+            let m = parse(args).unwrap();
+            let set = m.subcommand().unwrap().1.subcommand_matches("set").unwrap();
+            assert_eq!(set.get_one::<u32>("display"), Some(&7));
+            assert_eq!(set.get_one::<u8>("percent"), Some(&65));
+        }
+        for line in [
+            "mac vol --json down",
+            "mac vol down --json",
+            "mac audio gain --plain down",
+            "mac keyboard br --plain down",
+        ] {
+            let m = parse(line.split_whitespace()).unwrap();
+            let mut leaf = &m;
+            while let Some((_, child)) = leaf.subcommand() {
+                leaf = child;
+            }
+            assert_eq!(leaf.get_one::<u8>("step"), Some(&5));
+            assert!(leaf.get_flag(if line.contains("--json") {
+                "json"
+            } else {
+                "plain"
+            }));
+        }
+        for line in [
+            "mac vol 50 up",
+            "mac br 0 get",
+            "mac keyboard br 100 down",
+            "mac audio gain 20 set 10",
+            "mac vol --plain --json get",
+        ] {
+            assert_eq!(parse(line.split_whitespace()).unwrap_err().exit_code(), 2);
+        }
     }
     #[test]
     fn catalog_covers_features() {

@@ -117,3 +117,17 @@ fn native_preference_existence_is_a_boolean() {
     let response: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert!(response["data"]["exists"].is_boolean(), "{response}");
 }
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+fn level_options_reach_help() {
+    for args in [
+        &["vol", "--json", "down", "--help"][..],
+        &["br", "--display", "1", "set", "65", "--help"][..],
+    ] {
+        let out = run(args);
+        assert!(out.status.success());
+        assert!(String::from_utf8_lossy(&out.stdout).contains("Usage:"));
+    }
+    assert!(run(&["--version"]).status.success());
+}

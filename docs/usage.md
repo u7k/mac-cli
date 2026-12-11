@@ -1,5 +1,33 @@
 # Usage details
 
+## Levels
+
+    mac vol --json down
+    mac br --display 1 set 65
+    mac kb br 30
+
+Use `mac display list` to find the display ID. Options can go before or after
+the action. Use either a percentage or a subcommand, for example `mac vol 50`
+or `mac vol down 5`.
+
+## Spotlight Search Privacy
+
+    mac search exclude "~/Projects/Build Output"
+    mac search list --json
+    mac search include "~/Projects/Build Output"
+
+`exclude` adds an existing folder to Spotlight Search Privacy. `include`
+removes its entry. A parent folder may still be excluded. The commands
+verify the list after each change. Spotlight may take time to update results.
+Repeating either command returns `changed: false` when the entry already
+matches the request.
+
+Relative paths and `~/` work. Use the actual folder instead of a symlink
+for the last path component. Files and the filesystem root are rejected.
+The commands use private CoreServices functions as in
+[mdexclude](https://github.com/mattt/mdexclude). If unavailable, use
+Search Privacy in System Settings.
+
 ## Settings and profiles
 
     mac settings list

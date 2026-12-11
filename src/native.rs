@@ -60,6 +60,8 @@ fn validate_request(op: &str, args: &Value) -> Result<()> {
             ("input", 'b'),
             ("display", 'n'),
         ],
+        "search.list" => &[],
+        "search.set" => &[("path", 'S'), ("excluded", 'B')],
         "display.modes" => &[("id", 'N')],
         "display.set" => &[("id", 'N'), ("mode", 'N')],
         "audio.list" => &[("input", 'b')],
@@ -126,6 +128,12 @@ fn validate_request(op: &str, args: &Value) -> Result<()> {
             || (["set", "up", "down"].contains(&action) && !object.contains_key("value"))
         {
             return Err(Error::invalid("Invalid native level action."));
+        }
+    }
+    if op == "search.set" {
+        let path = args["path"].as_str().unwrap();
+        if crate::search::folder(path)? != path {
+            return Err(Error::invalid("Expected a canonical folder path."));
         }
     }
     if op == "preferences.write" {
@@ -206,6 +214,8 @@ mod tests {
     #[test]
     fn rejects_malformed_worker_requests_before_ffi() {
         for (op, args) in [
+            ("search.set", json!({"path":"/","excluded":true})),
+            ("search.set", json!({"path":".","excluded":"true"})),
             ("media.toggle", json!({})),
             ("media.play", json!({"command":2})),
             ("media.pause", json!({"app":"Music"})),

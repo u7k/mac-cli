@@ -598,6 +598,31 @@ static NSDictionary *mediaPlayback(NSString *op) {
     return good(@{@"requested":action,@"target":@"System Now Playing session",
                   @"message":@"Media command sent. Playback depends on the active player."});
 }
+// Spotlight Search Privacy, resolved at runtime as in github.com/mattt/mdexclude.
+static NSDictionary *searchPrivacy(NSString *op, NSDictionary *args) {
+    void *lib = dlopen("/System/Library/Frameworks/CoreServices.framework/CoreServices", RTLD_NOW);
+    if (!lib) return unsupported(@"Spotlight Search Privacy");
+    CFTypeRef (*copyList)(void) = dlsym(lib, "_MDCopyExclusionList");
+    int32_t (*setExcluded)(CFStringRef, uint8_t) = dlsym(lib, "_MDSetExclusion");
+    if (!copyList || !setExcluded) return unsupported(@"Spotlight Search Privacy");
+    if ([op isEqual:@"search.set"]) {
+        int32_t status = setExcluded((__bridge CFStringRef)args[@"path"], [args[@"excluded"] boolValue] ? 1 : 0);
+        if (status) return osError(@"Change Spotlight Search Privacy", status);
+        return good(@YES);
+    }
+    // A NULL read can be transient. Never interpret it as an empty list.
+    id paths = nil;
+    for (int attempt = 0; attempt < 3 && !paths; ++attempt) {
+        if (attempt) [NSThread sleepForTimeInterval:0.1 * attempt];
+        paths = CFBridgingRelease(copyList());
+    }
+    if (![paths isKindOfClass:NSArray.class]) return bad(@"read_failed", @"Could not read Spotlight Search Privacy.");
+    for (id path in paths) {
+        if (![path isKindOfClass:NSString.class]) return bad(@"invalid_response", @"Spotlight returned an invalid folder entry.");
+    }
+    return good(paths);
+}
+
 static NSDictionary *doctor(void) {
     BOOL screen=CGPreflightScreenCaptureAccess();
     NSOperatingSystemVersion version=NSProcessInfo.processInfo.operatingSystemVersion;
@@ -618,6 +643,7 @@ static NSDictionary *doctor(void) {
 }
 static NSDictionary *dispatch(NSString *op, NSDictionary *a) {
     if([op isEqual:@"battery"]) return battery();
+    if([op hasPrefix:@"search."]) return searchPrivacy(op,a);
     if([op isEqual:@"doctor"]) return doctor();
     if([op hasPrefix:@"media."]) return mediaPlayback(op);
     if([op hasPrefix:@"display."] || [op isEqual:@"brightness"]) return display(op,a);

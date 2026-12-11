@@ -48,7 +48,7 @@ Requirements: macOS 14+ on Apple Silicon.
 
 Control display brightness
 
-    mac brightness [OPTIONS] [percent]
+    mac brightness [OPTIONS] [percent] [COMMAND]
 
 Requirements: Compatible display; private brightness API.
 
@@ -112,7 +112,7 @@ Requirements: Compatible display; private brightness API.
 
 Control output volume
 
-    mac volume [OPTIONS] [percent]
+    mac volume [OPTIONS] [percent] [COMMAND]
 
 Requirements: macOS 14+ on Apple Silicon.
 
@@ -208,7 +208,7 @@ Requirements: macOS 14+ on Apple Silicon.
 
 Control input gain where supported
 
-    mac audio gain [OPTIONS] [percent]
+    mac audio gain [OPTIONS] [percent] [COMMAND]
 
 Requirements: macOS 14+ on Apple Silicon.
 
@@ -248,7 +248,7 @@ Requirements: macOS 14+ on Apple Silicon.
 
 Control keyboard backlight
 
-    mac keyboard brightness [OPTIONS] [percent]
+    mac keyboard brightness [OPTIONS] [percent] [COMMAND]
 
 Requirements: Backlit keyboard or selectable input source.
 
@@ -523,6 +523,30 @@ Set wallpaper on all screens
     mac appearance wallpaper [OPTIONS] <path>
 
 Requirements: macOS 14+ on Apple Silicon.
+
+## mac search list
+
+List folders excluded from Spotlight
+
+    mac search list [OPTIONS]
+
+Requirements: Spotlight Search Privacy; private CoreServices API.
+
+## mac search exclude
+
+Exclude a folder from Spotlight indexing
+
+    mac search exclude [OPTIONS] <path>
+
+Requirements: Spotlight Search Privacy; private CoreServices API.
+
+## mac search include
+
+Remove a folder from Spotlight exclusions
+
+    mac search include [OPTIONS] <path>
+
+Requirements: Spotlight Search Privacy; private CoreServices API.
 
 ## mac settings list
 
