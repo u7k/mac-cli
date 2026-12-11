@@ -182,9 +182,9 @@ Requirements: macOS 14+ on Apple Silicon.
 
 ## mac audio output set
 
-Select an output device by ID
+Select an output device by ID or exact name
 
-    mac audio output set [OPTIONS] <id>
+    mac audio output set [OPTIONS] <device>
 
 Requirements: macOS 14+ on Apple Silicon.
 
@@ -198,9 +198,9 @@ Requirements: macOS 14+ on Apple Silicon.
 
 ## mac audio input set
 
-Select an input device by ID
+Select an input device by ID or exact name
 
-    mac audio input set [OPTIONS] <id>
+    mac audio input set [OPTIONS] <device>
 
 Requirements: macOS 14+ on Apple Silicon.
 

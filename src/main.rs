@@ -3,6 +3,8 @@ mod app;
 #[cfg(any(target_os = "macos", test))]
 mod applications;
 #[cfg(any(target_os = "macos", test))]
+mod audio;
+#[cfg(any(target_os = "macos", test))]
 mod cli;
 #[cfg(any(target_os = "macos", test))]
 mod error;

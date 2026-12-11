@@ -195,11 +195,12 @@ static AudioObjectPropertyAddress address(AudioObjectPropertySelector selector, 
 }
 static BOOL readAudio(AudioObjectID device, AudioObjectPropertyAddress a, void *out, UInt32 size) { return AudioObjectGetPropertyData(device,&a,0,NULL,&size,out)==noErr; }
 static BOOL writable(AudioObjectID device, AudioObjectPropertyAddress a) { Boolean yes=NO; return AudioObjectHasProperty(device,&a) && AudioObjectIsPropertySettable(device,&a,&yes)==noErr && yes; }
-static NSString *audioName(AudioObjectID device) {
+static NSString *readAudioName(AudioObjectID device) {
     CFStringRef name=NULL;
-    if(!readAudio(device,address(kAudioObjectPropertyName,kAudioObjectPropertyScopeGlobal,0),&name,sizeof(name))) return @"Unknown device";
+    if(!readAudio(device,address(kAudioObjectPropertyName,kAudioObjectPropertyScopeGlobal,0),&name,sizeof(name))) return nil;
     return CFBridgingRelease(name);
 }
+static NSString *audioName(AudioObjectID device) { return readAudioName(device) ?: @"Unknown device"; }
 static NSDictionary *audioOperation(NSString *op, NSDictionary *a) {
     BOOL input=[a[@"input"] boolValue];
     AudioObjectPropertyScope scope=input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput;
@@ -226,9 +227,15 @@ static NSDictionary *audioOperation(NSString *op, NSDictionary *a) {
         AudioDeviceID selected=[a[@"id"] unsignedIntValue];
         UInt32 streamSize=0; AudioObjectPropertyAddress streams=address(kAudioDevicePropertyStreams,scope,0);
         if(AudioObjectGetPropertyDataSize(selected,&streams,0,NULL,&streamSize) || !streamSize) return bad(@"invalid_input",@"The device does not support the selected audio direction.");
+        NSString *expected=a[@"expected_name"];
+        if (expected) {
+            NSString *actual=readAudioName(selected);
+            if (!actual || [actual compare:expected options:NSLiteralSearch]!=NSOrderedSame)
+                return bad(@"device_changed",@"The audio device changed. List devices again.");
+        }
         OSStatus e=AudioObjectSetPropertyData(kAudioObjectSystemObject,&defaultAddress,0,NULL,sizeof(selected),&selected);
         if(e) return osError(@"Select audio device",e);
-        settle(); readAudio(kAudioObjectSystemObject,defaultAddress,&device,sizeof(device));
+        settle(); if (!readAudio(kAudioObjectSystemObject,defaultAddress,&device,sizeof(device))) return bad(@"verification_failed",@"Could not read the selected audio device.");
         return device==selected ? good(@{@"id":@(device),@"name":audioName(device),@"verified":@YES}) : bad(@"verification_failed",@"The default audio device did not change.");
     }
     NSString *action=a[@"action"] ?: @"get";

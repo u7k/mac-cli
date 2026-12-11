@@ -65,7 +65,7 @@ fn validate_request(op: &str, args: &Value) -> Result<()> {
         "display.modes" => &[("id", 'N')],
         "display.set" => &[("id", 'N'), ("mode", 'N')],
         "audio.list" => &[("input", 'b')],
-        "audio.select" => &[("input", 'b'), ("id", 'N')],
+        "audio.select" => &[("input", 'b'), ("id", 'N'), ("expected_name", 's')],
         "keyboard.source" => &[("id", 's')],
         "wifi.connect" => &[("ssid", 'S'), ("password", 's')],
         "bluetooth.connect" | "bluetooth.disconnect" => &[("address", 'S')],
@@ -129,6 +129,13 @@ fn validate_request(op: &str, args: &Value) -> Result<()> {
         {
             return Err(Error::invalid("Invalid native level action."));
         }
+    }
+    if op == "audio.select"
+        && args["expected_name"]
+            .as_str()
+            .is_some_and(|s| s.trim().is_empty())
+    {
+        return Err(Error::invalid("Empty device name."));
     }
     if op == "search.set" {
         let path = args["path"].as_str().unwrap();
@@ -211,6 +218,16 @@ pub fn worker() -> i32 {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn audio_name_guard_schema() {
+        assert!(validate_request("audio.select", &json!({"id":7,"expected_name":"İş"})).is_ok());
+        assert!(validate_request("audio.select", &json!({"id":7})).is_ok());
+        for bad in [json!(""), json!("  "), json!("a\u{0}b"), json!(false)] {
+            assert!(
+                validate_request("audio.select", &json!({"id":7,"expected_name":bad})).is_err()
+            );
+        }
+    }
     #[test]
     fn rejects_malformed_worker_requests_before_ffi() {
         for (op, args) in [

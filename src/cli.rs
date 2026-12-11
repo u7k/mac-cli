@@ -134,16 +134,16 @@ pub fn command() -> Command {
                     group("output", "Select an output device")
                         .subcommand(leaf("list", "List output devices"))
                         .subcommand(
-                            leaf("set", "Select an output device by ID")
-                                .arg(pos("id").value_parser(clap::value_parser!(u32))),
+                            leaf("set", "Select an output device by ID or exact name")
+                                .arg(pos("device").value_parser(crate::audio::parse_target)),
                         ),
                 )
                 .subcommand(
                     group("input", "Select an input device")
                         .subcommand(leaf("list", "List input devices"))
                         .subcommand(
-                            leaf("set", "Select an input device by ID")
-                                .arg(pos("id").value_parser(clap::value_parser!(u32))),
+                            leaf("set", "Select an input device by ID or exact name")
+                                .arg(pos("device").value_parser(crate::audio::parse_target)),
                         ),
                 )
                 .subcommand(level("gain", "Control input gain where supported", false)),

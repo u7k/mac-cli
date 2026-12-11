@@ -120,3 +120,11 @@ the affected data. It does not bypass OS permissions or administrator authentica
 JSON results have schema_version, command, ok, and either data or error.
 Feature failures exit 1; argument errors exit 2; platform failures exit 78.
 Diagnostic system utilities may return their English output under data.text.
+
+## Audio devices
+
+    mac audio output list
+    mac audio output set "Studio Speakers"
+    mac audio input set "USB Mic"
+
+Names must match exactly. For duplicate names or an Unknown device, use the numeric ID from the list. Use name:123 to select a device named 123.

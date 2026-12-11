@@ -177,19 +177,13 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
         ["keyboard", "brightness", ..] => level("keyboard.brightness", path, m, false),
         ["volume", ..] => level("audio.level", path, m, false),
         ["audio", "gain", ..] => level("audio.level", path, m, true),
-        ["audio", direction, action] => {
-            let mut a = json!({"input":*direction=="input"});
-            if *action == "set" {
-                a["id"] = json!(number(m, "id"));
-            }
-            native::call(
-                if *action == "set" {
-                    "audio.select"
-                } else {
-                    "audio.list"
-                },
-                a,
-            )
+        ["audio", direction, "set"] => crate::audio::select(
+            *direction == "input",
+            m.get_one("device").unwrap(),
+            native::call,
+        ),
+        ["audio", direction, "list"] => {
+            native::call("audio.list", json!({"input":*direction=="input"}))
         }
         ["display", "list"] => native::call("display.list", json!({})),
         ["display", "modes"] => native::call("display.modes", json!({"id":number(m,"id")})),
