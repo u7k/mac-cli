@@ -131,3 +131,32 @@ fn level_options_reach_help() {
     }
     assert!(run(&["--version"]).status.success());
 }
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+fn history_read_only_cli() {
+    let dir = tempfile::tempdir().unwrap();
+    for (args, code) in [
+        (&[][..], 0),
+        (&["--limit", "0"][..], 2),
+        (&["--limit", "101"][..], 2),
+        (&["--limit", "100"][..], 0),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_mac"))
+            .args(["settings", "history", "--json"])
+            .args(args)
+            .env("XDG_STATE_HOME", dir.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code));
+        if code == 0 {
+            let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(
+                v,
+                serde_json::json!({"schema_version":1,"command":"settings history",
+                "ok":true,"data":{"operations":[],"skipped":0}})
+            );
+        }
+        assert!(!dir.path().join("mac-cli").exists());
+    }
+}

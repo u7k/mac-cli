@@ -21,6 +21,7 @@ thiserror = "2"
 dialoguer = { version = "0.11", features = ["fuzzy-select"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 libc = "0.2"
+rustix = { version = "1.1.4", features = ["fs"] }
 tempfile = "3"
 
 [build-dependencies]

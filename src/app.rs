@@ -301,6 +301,7 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
             .iter()
             .filter(|s| exp || !s.experimental)
             .collect::<Vec<_>>())),
+        ["settings", "history"] => settings::Store::user()?.history(number(m, "limit")),
         ["settings", "get"] => settings::get(text(m, "key")),
         ["settings", "set"] => settings::set(text(m, "key"), text(m, "value"), exp),
         ["settings", "undo"] => {

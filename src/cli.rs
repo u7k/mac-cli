@@ -436,6 +436,13 @@ fn settings_command() -> Command {
         "list",
         "List settings; include experimental entries with --experimental",
     ))
+    .subcommand(
+        leaf("history", "List recent settings operations for undo").arg(
+            opt("limit", "Maximum operations (1-100)")
+                .value_parser(clap::value_parser!(u32).range(1..=100))
+                .default_value("10"),
+        ),
+    )
     .subcommand(leaf("get", "Read one setting").arg(pos("key")))
     .subcommand(
         leaf("set", "Change one setting and record its previous value")
@@ -465,6 +472,19 @@ pub fn leaves(c: &Command, prefix: Vec<String>) -> Vec<(Vec<String>, Command)> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn history_default_limit() {
+        let m = command()
+            .try_get_matches_from(["mac", "settings", "history"])
+            .unwrap();
+        let h = m
+            .subcommand_matches("settings")
+            .unwrap()
+            .subcommand_matches("history")
+            .unwrap();
+        assert_eq!(h.get_one::<u32>("limit"), Some(&10));
+    }
+
     use super::*;
     #[test]
     fn cli_is_consistent() {

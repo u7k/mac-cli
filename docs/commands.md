@@ -556,6 +556,14 @@ List settings; include experimental entries with --experimental
 
 Requirements: macOS 14+ on Apple Silicon.
 
+## mac settings history
+
+List recent settings operations for undo
+
+    mac settings history [OPTIONS]
+
+Requirements: macOS 14+ on Apple Silicon.
+
 ## mac settings get
 
 Read one setting

@@ -40,7 +40,10 @@ Search Privacy in System Settings.
     mac profile show desktop.toml
     mac profile diff desktop.toml
     mac profile apply desktop.toml
+    mac settings history --limit 5
     mac settings undo OPERATION_ID
+
+History shows the 10 most recent operations by default (limit 1–100). Copy the operation ID to undo a change. The skipped count covers invalid records encountered while collecting results.
 
 The catalog describes types, ranges, restart requirements, and experimental
 settings. A missing override means that macOS chooses the default. Some changes, including

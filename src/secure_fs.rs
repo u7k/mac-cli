@@ -34,17 +34,18 @@ fn bounded(file: File) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
-pub struct State {
-    directory: File,
-    _lock: File,
-}
-impl State {
-    pub fn open(root: &Path) -> Result<Self> {
-        fs::create_dir_all(root)?;
-        let directory = OpenOptions::new()
+pub struct Reader(File);
+impl Reader {
+    pub fn existing(root: &Path) -> Result<Option<Self>> {
+        let directory = match OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-            .open(root)?;
+            .open(root)
+        {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
         let metadata = directory.metadata()?;
         if metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o022 != 0 {
             return Err(Error::new(
@@ -52,6 +53,38 @@ impl State {
                 "The state directory must be owned by you and not writable by other users.",
             ));
         }
+
+        Ok(Some(Self(directory)))
+    }
+    pub fn names(&self) -> Result<Vec<String>> {
+        let mut names = Vec::new();
+        for entry in rustix::fs::Dir::read_from(&self.0).map_err(std::io::Error::from)? {
+            let entry = entry.map_err(std::io::Error::from)?;
+            if let Ok(name) = entry.file_name().to_str() {
+                names.push(name.to_owned())
+            }
+        }
+        Ok(names)
+    }
+    pub fn read(&self, name: &str) -> Result<Vec<u8>> {
+        read_at(&self.0, name)
+    }
+}
+fn read_at(directory: &File, name: &str) -> Result<Vec<u8>> {
+    let file = open_at(directory, name, libc::O_RDONLY | libc::O_NONBLOCK)?;
+    check_private(&file)?;
+    bounded(file)
+}
+pub struct State {
+    directory: File,
+    _lock: File,
+}
+impl State {
+    pub fn open(root: &Path) -> Result<Self> {
+        fs::create_dir_all(root)?;
+        let directory = Reader::existing(root)?
+            .ok_or_else(|| Error::invalid("State directory disappeared."))?
+            .0;
         directory.set_permissions(fs::Permissions::from_mode(0o700))?;
         let lock = open_at(
             &directory,
@@ -68,9 +101,7 @@ impl State {
         })
     }
     pub fn read(&self, name: &str) -> Result<Vec<u8>> {
-        let file = open_at(&self.directory, name, libc::O_RDONLY | libc::O_NONBLOCK)?;
-        check_private(&file)?;
-        bounded(file)
+        read_at(&self.directory, name)
     }
     pub fn write(&self, name: &str, bytes: &[u8]) -> Result<()> {
         let destination = component(name)?;
@@ -147,6 +178,25 @@ fn check_private(file: &File) -> Result<()> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn history_reader_stays_anchored() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("state");
+        assert!(Reader::existing(&root).unwrap().is_none());
+        assert!(!root.exists());
+        State::open(&root)
+            .unwrap()
+            .write("one.json", b"original")
+            .unwrap();
+        let reader = Reader::existing(&root).unwrap().unwrap();
+        let moved = d.path().join("old");
+        fs::rename(&root, &moved).unwrap();
+        std::os::unix::fs::symlink(&moved, &root).unwrap();
+        assert!(Reader::existing(&root).is_err());
+        assert!(reader.names().unwrap().contains(&"one.json".to_string()));
+        assert_eq!(reader.read("one.json").unwrap(), b"original");
+    }
+
     use super::*;
     #[test]
     fn rejects_symlink_directory_without_chmod() {

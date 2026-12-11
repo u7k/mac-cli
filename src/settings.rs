@@ -579,7 +579,52 @@ fn validate_journal(journal: &Journal) -> Result<()> {
     }
     Ok(())
 }
+fn decode_journal(bytes: &[u8], id: &str) -> Result<Journal> {
+    let journal: Journal = serde_json::from_slice(bytes)?;
+    if journal.schema_version != 1 || journal.id != id {
+        return Err(Error::invalid(
+            "Unsupported or mismatched operation journal.",
+        ));
+    }
+    validate_journal(&journal)?;
+    Ok(journal)
+}
+
+fn journal_id(file: &str) -> Option<&str> {
+    let id = file.strip_suffix(".json")?;
+    let (stamp, pid) = id.rsplit_once('-')?;
+    if pid.parse::<std::num::NonZeroU32>().ok()?.to_string() != pid {
+        return None;
+    }
+    const FORMAT: &str = "%Y%m%dT%H%M%S%.9fZ";
+    let time = chrono::NaiveDateTime::parse_from_str(stamp, FORMAT).ok()?;
+    (time.format(FORMAT).to_string() == stamp).then_some(id)
+}
+
 impl Store {
+    pub fn history(&self, limit: u32) -> Result<Value> {
+        if !(1..=100).contains(&limit) {
+            return Err(Error::invalid("Expected a limit from 1 to 100."));
+        }
+        let mut operations = Vec::new();
+        let mut skipped = 0usize;
+        if let Some(reader) = secure_fs::Reader::existing(&self.root)? {
+            let mut names = reader.names()?;
+            names.sort_unstable();
+            for name in names.iter().rev() {
+                let Some(id) = journal_id(name) else { continue };
+                match reader.read(name).and_then(|b|decode_journal(&b,id)){
+ Ok(j)=>operations.push(json!({"operation":id,"status":j.status,"settings":j.changes.into_iter().map(|c|c.key).collect::<Vec<_>>()})),
+ Err(_)=>skipped+=1
+ }
+                if operations.len() == limit as usize {
+                    break;
+                }
+            }
+        }
+        Ok(json!({"operations":operations,"skipped":skipped}))
+    }
+
     pub fn user() -> Result<Self> {
         let root = if let Some(base) = std::env::var_os("XDG_STATE_HOME") {
             PathBuf::from(base)
@@ -708,13 +753,7 @@ impl Store {
             return Err(Error::invalid("Invalid operation ID."));
         }
         let state = secure_fs::State::open(&self.root)?;
-        let mut journal: Journal = serde_json::from_slice(&state.read(&format!("{id}.json"))?)?;
-        if journal.schema_version != 1 || journal.id != id {
-            return Err(Error::invalid(
-                "Unsupported or mismatched operation journal.",
-            ));
-        }
-        validate_journal(&journal)?;
+        let mut journal = decode_journal(&state.read(&format!("{id}.json"))?, id)?;
         if journal.status == "undone" || journal.status == "rolled_back" {
             return Ok(json!({"operation":id,"changed":false}));
         }
@@ -884,6 +923,59 @@ pub fn diff(profile: &Profile) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn history_filters_before_limiting() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("state");
+        let store = Store { root: root.clone() };
+        let id = |n| format!("20261212T10000{n}.000000000Z-7");
+        let state = secure_fs::State::open(&root).unwrap();
+        for (n, status) in [
+            "rolled_back",
+            "applied",
+            "undone",
+            "pending",
+            "rollback_failed",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let j = json!({"schema_version":1,"id":id(n),"status":status,
+            "changes":[{"key":"dock.size","before":{"exists":false},
+                        "after":{"exists":true,"value":63}}],
+            "rollback_errors":["PRIVATE PATH"]});
+            state
+                .write(&format!("{}.json", id(n)), &serde_json::to_vec(&j).unwrap())
+                .unwrap();
+        }
+        state.write(&format!("{}.json", id(5)), b"{").unwrap();
+        let first = state.read(&format!("{}.json", id(0))).unwrap();
+        state.write(&format!("{}.json", id(6)), &first).unwrap();
+        std::os::unix::fs::symlink(
+            format!("{}.json", id(0)),
+            root.join(format!("{}.json", id(7))),
+        )
+        .unwrap();
+        state.write("unrelated.json", b"{}").unwrap();
+        drop(state);
+        assert_eq!(
+            store.history(3).unwrap(),
+            json!({"skipped":3,"operations":[
+        {"operation":id(4),"status":"rollback_failed","settings":["dock.size"]},
+        {"operation":id(3),"status":"pending","settings":["dock.size"]},
+        {"operation":id(2),"status":"undone","settings":["dock.size"]}]})
+        );
+        assert_eq!(
+            store.history(10).unwrap()["operations"]
+                .as_array()
+                .unwrap()
+                .len(),
+            5
+        );
+        assert!(store.history(0).is_err());
+        assert!(store.history(101).is_err());
+    }
+
     use super::*;
     #[derive(Default)]
     struct Mock {
