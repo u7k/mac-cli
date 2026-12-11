@@ -496,7 +496,7 @@ Requirements: macOS 14+ on Apple Silicon.
 
 Keep the system awake until the timeout or Ctrl-C
 
-    mac power awake [OPTIONS] <seconds>
+    mac power awake [OPTIONS] <duration>
 
 Requirements: macOS 14+ on Apple Silicon.
 

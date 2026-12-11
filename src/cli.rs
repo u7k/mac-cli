@@ -57,6 +57,38 @@ fn level(name: &'static str, about: &'static str, mute: bool) -> Command {
         _ => c,
     }
 }
+fn awake_seconds(raw: &str) -> Result<u32, String> {
+    let invalid = || "Use positive seconds or a duration such as 1h30m.".to_owned();
+    let mut rest = raw;
+    let mut total = 0u32;
+    let mut last = u32::MAX;
+    while !rest.is_empty() {
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let value = rest[..digits].parse::<u32>().map_err(|_| invalid())?;
+        rest = &rest[digits..];
+        let unit = match rest.as_bytes().first() {
+            Some(b'h') => 3600,
+            Some(b'm') => 60,
+            Some(b's') => 1,
+            None if last == u32::MAX => 1,
+            _ => return Err(invalid()),
+        };
+        if unit >= last {
+            return Err(invalid());
+        }
+        last = unit;
+        if !rest.is_empty() {
+            rest = &rest[1..]
+        }
+        total = total
+            .checked_add(value.checked_mul(unit).ok_or_else(invalid)?)
+            .ok_or_else(invalid)?;
+    }
+    if total == 0 {
+        return Err(invalid());
+    }
+    Ok(total)
+}
 fn switch(name: &'static str, about: &'static str) -> Command {
     group(name, about)
         .subcommand(leaf("get", "Read the current state"))
@@ -230,8 +262,12 @@ pub fn command() -> Command {
                     ),
                 )
                 .subcommand(
-                    leaf("awake", "Keep the system awake until the timeout or Ctrl-C")
-                        .arg(pos("seconds").value_parser(clap::value_parser!(u32).range(1..))),
+                    leaf("awake", "Keep the system awake until the timeout or Ctrl-C").arg(
+                        pos("seconds")
+                            .value_name("duration")
+                            .help("Seconds or a duration such as 1h30m")
+                            .value_parser(awake_seconds),
+                    ),
                 ),
         )
         .subcommand(
@@ -472,6 +508,43 @@ pub fn leaves(c: &Command, prefix: Vec<String>) -> Vec<(Vec<String>, Command)> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn awake_duration() {
+        for (s, n) in [
+            ("5400", 5400),
+            ("1h30m", 5400),
+            ("1h0m5s", 3605),
+            ("5m", 300),
+            ("15s", 15),
+        ] {
+            let m = parse(["mac", "power", "awake", s]).unwrap();
+            assert_eq!(
+                m.subcommand_matches("power")
+                    .unwrap()
+                    .subcommand_matches("awake")
+                    .unwrap()
+                    .get_one::<u32>("seconds"),
+                Some(&n)
+            );
+        }
+        for bad in [
+            "0",
+            "",
+            "0m",
+            "-1",
+            "1.5h",
+            "2m1h",
+            "1h1h",
+            "1h30",
+            "4294967296",
+            "4294967295h",
+            "1193046h1696s",
+            "1ü",
+        ] {
+            assert!(awake_seconds(bad).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn history_default_limit() {
         let m = command()

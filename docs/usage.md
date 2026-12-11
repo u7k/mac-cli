@@ -131,3 +131,7 @@ Diagnostic system utilities may return their English output under data.text.
     mac audio input set "USB Mic"
 
 Names must match exactly. For duplicate names or an Unknown device, use the numeric ID from the list. Use name:123 to select a device named 123.
+
+## Keep awake
+
+Use `mac power awake 1h30m` or `mac power awake 5400` to prevent idle system sleep for 90 minutes. Combine whole hours, minutes and seconds in that order. Press Ctrl-C to stop early.
