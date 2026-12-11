@@ -597,6 +597,8 @@ static NSDictionary *mediaPlayback(NSString *op) {
     NSString *action;
     if ([op isEqual:@"media.play"]) { command=0; action=@"play"; }
     else if ([op isEqual:@"media.pause"]) { command=1; action=@"pause"; }
+    else if ([op isEqual:@"media.next"]) { command=4; action=@"next"; }
+    else if ([op isEqual:@"media.previous"]) { command=5; action=@"previous"; }
     else return bad(@"invalid_input",@"Unsupported media action.");
     if (!sendCommand(command,NULL)) return bad(@"media_unavailable",@"macOS did not accept the media command. Start media in a compatible player and try again.");
     // Acceptance is not confirmation that an app changed state. Do not invent a

@@ -458,6 +458,14 @@ pub fn command() -> Command {
                 ),
         )
         .subcommand(leaf("play", "Resume the system's current media session"))
+        .subcommand(leaf(
+            "next",
+            "Skip to the next track in the system's current media session",
+        ))
+        .subcommand(leaf(
+            "previous",
+            "Return to the previous track in the system's current media session",
+        ))
         .subcommand(leaf("pause", "Pause the system's current media session"))
         .subcommand(
             group("music", "Control the Music app").subcommands(
@@ -665,6 +673,10 @@ mod tests {
             "volume set",
             "play",
             "pause",
+            "next",
+            "previous",
+            "music next",
+            "music previous",
             "weather",
             "calendar today",
             "settings undo",

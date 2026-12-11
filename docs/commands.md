@@ -996,6 +996,22 @@ Resume the system's current media session
 
 Requirements: An app registered with macOS Now Playing; private MediaRemote API.
 
+## mac next
+
+Skip to the next track in the system's current media session
+
+    mac next [OPTIONS]
+
+Requirements: An app registered with macOS Now Playing; private MediaRemote API.
+
+## mac previous
+
+Return to the previous track in the system's current media session
+
+    mac previous [OPTIONS]
+
+Requirements: An app registered with macOS Now Playing; private MediaRemote API.
+
 ## mac pause
 
 Pause the system's current media session

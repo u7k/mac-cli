@@ -167,7 +167,7 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
                     "keyboard"=>"Backlit keyboard or selectable input source",
                     "calendar"=>"Calendar permission",
                     "reminders"=>"Reminders permission",
-                    "play"|"pause"=>"An app registered with macOS Now Playing; private MediaRemote API",
+                    "play"|"pause"|"next"|"previous"=>"An app registered with macOS Now Playing; private MediaRemote API",
                     "notes"|"music"=>"Application Automation permission",
                     "bluetooth"=>"Bluetooth hardware and permission",
                     "wifi"=>"Wi-Fi hardware; Location Services for network names",
@@ -495,7 +495,9 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
                     .collect::<Vec<_>>(),
             )
         }
-        [action @ ("play" | "pause")] => native::call(&format!("media.{action}"), json!({})),
+        [action @ ("play" | "pause" | "next" | "previous")] => {
+            native::call(&format!("media.{action}"), json!({}))
+        }
         ["music", action] => applications::music(action),
         ["shortcuts", "list"] => result_text(process::tool("/usr/bin/shortcuts", &["list"])?),
         ["shortcuts", "run"] => {

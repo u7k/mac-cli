@@ -78,12 +78,15 @@ mac settings undo OPERATION_ID.
     mac notes add "Project" "First steps"
     mac pause
     mac play
+    mac next
+    mac previous
     mac music status
     mac music toggle
     mac shortcuts list
     mac shortcuts run "My Focus Shortcut"
 
-`mac pause` and `mac play` target the media session selected by macOS Now Playing,
+`mac pause`, `mac play`, `mac next` and `mac previous` target the media session
+selected by macOS Now Playing,
 including compatible browsers and third-party players. Only one session is
 controlled. Repeating pause keeps playback paused. With no session, the request
 may have no effect. Output reports whether the command was sent.

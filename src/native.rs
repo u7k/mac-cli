@@ -49,11 +49,11 @@ fn validate_request(op: &str, args: &Value) -> Result<()> {
     // Uppercase denotes required fields; lowercase denotes optional fields.
     // S/s string, N/n unsigned device ID, F/f percentage, B/b boolean, V any JSON scalar.
     let fields: &[(&str, char)] = match op {
-        "media.play" | "media.pause" | "battery" | "doctor" | "display.list" | "apps.list"
-        | "session.lock" | "clipboard.read" | "clipboard.clear" | "network.ip" | "wifi.status"
-        | "wifi.on" | "wifi.off" | "wifi.scan" | "bluetooth.status" | "bluetooth.on"
-        | "bluetooth.off" | "bluetooth.scan" | "bluetooth.list" | "calendar.list"
-        | "calendar.today" | "reminders.lists" => &[],
+        "media.play" | "media.pause" | "media.next" | "media.previous" | "battery" | "doctor"
+        | "display.list" | "apps.list" | "session.lock" | "clipboard.read" | "clipboard.clear"
+        | "network.ip" | "wifi.status" | "wifi.on" | "wifi.off" | "wifi.scan"
+        | "bluetooth.status" | "bluetooth.on" | "bluetooth.off" | "bluetooth.scan"
+        | "bluetooth.list" | "calendar.list" | "calendar.today" | "reminders.lists" => &[],
         "brightness" | "keyboard.brightness" | "audio.level" => &[
             ("action", 's'),
             ("value", 'f'),
@@ -218,6 +218,13 @@ pub fn worker() -> i32 {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn track_commands_accept_only_empty_arguments() {
+        for op in ["media.next", "media.previous"] {
+            assert!(validate_request(op, &json!({})).is_ok());
+            assert!(validate_request(op, &json!({"app":"Music"})).is_err());
+        }
+    }
     #[test]
     fn audio_name_guard_schema() {
         assert!(validate_request("audio.select", &json!({"id":7,"expected_name":"İş"})).is_ok());
