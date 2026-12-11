@@ -24,7 +24,7 @@ Requirements: macOS 14+ on Apple Silicon.
 
 List commands and capability information
 
-    mac commands [OPTIONS]
+    mac commands [OPTIONS] [group]...
 
 Requirements: macOS 14+ on Apple Silicon.
 

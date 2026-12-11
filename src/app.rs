@@ -159,7 +159,16 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
         ["status"] => Ok(summary(&strings(m, "only"), native::call)),
         ["doctor"] => native::call("doctor", json!({})),
         ["commands"] => {
-            let rows=cli::leaves(&cli::command(),vec![]).into_iter().map(|(path,c)| {
+            let tree = cli::command();
+            let mut subtree = &tree;
+            let mut prefix = Vec::new();
+            for part in strings(m, "group") {
+                subtree = subtree
+                    .find_subcommand(&part)
+                    .ok_or_else(|| Error::invalid(format!("Unknown command group: {part}")))?;
+                prefix.push(subtree.get_name().to_owned());
+            }
+            let rows=cli::leaves(subtree,prefix).into_iter().map(|(path,c)| {
                 let family=path.first().cloned().unwrap_or_default();
                 let requirement=match family.as_str() {
                     "brightness"|"display"=>"Compatible display; private brightness API",

@@ -150,3 +150,7 @@ Use `mac power awake 1h30m` or `mac power awake 5400` to prevent idle system sle
 ## Reset a setting
 
 `mac settings reset dock.size` removes the Dock size override. Restore it with `mac settings undo OPERATION_ID`. Experimental settings require `--experimental`.
+
+## Find commands
+
+`mac commands audio` lists audio commands. Narrow the list with `mac commands audio output` or use an alias such as `mac commands vol --json`.

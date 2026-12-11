@@ -136,7 +136,13 @@ pub fn command() -> Command {
             ),
         )
         .subcommand(leaf("menu", "Browse and run commands interactively"))
-        .subcommand(leaf("commands", "List commands and capability information"))
+        .subcommand(
+            leaf("commands", "List commands and capability information").arg(
+                Arg::new("group")
+                    .num_args(1..)
+                    .help("Command path or alias, such as audio output or vol"),
+            ),
+        )
         .subcommand(leaf(
             "doctor",
             "Check platform, permissions, and hardware without requesting access",

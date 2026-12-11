@@ -160,3 +160,35 @@ fn history_read_only_cli() {
         assert!(!dir.path().join("mac-cli").exists());
     }
 }
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+fn command_groups_preserve_rows_and_resolve_aliases() {
+    let rows = |args: &[&str]| {
+        let result = run(args);
+        assert!(result.status.success(), "{args:?}");
+        let out: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        out["data"].as_array().unwrap().clone()
+    };
+    let all = rows(&["commands", "--json"]);
+    for (filter, prefix) in [
+        ("audio", "mac audio"),
+        ("audio output", "mac audio output"),
+        ("kb br", "mac keyboard brightness"),
+        ("vol", "mac volume"),
+    ] {
+        let mut args = vec!["commands", "--json"];
+        args.extend(filter.split_whitespace());
+        let expected = all
+            .iter()
+            .filter(|row| {
+                let name = row["command"].as_str().unwrap();
+                name == prefix || name.starts_with(&format!("{prefix} "))
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        assert!(!expected.is_empty());
+        assert_eq!(rows(&args), expected);
+    }
+    assert!(!run(&["commands", "audio", "unknown"]).status.success());
+}
