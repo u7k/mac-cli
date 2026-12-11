@@ -440,7 +440,6 @@ pub struct Snapshot {
     pub value: Option<Value>,
 }
 impl Snapshot {
-    #[cfg(test)]
     fn absent() -> Self {
         Self {
             exists: false,
@@ -648,15 +647,25 @@ impl Store {
     fn save_journal(state: &secure_fs::State, j: &Journal) -> Result<()> {
         state.write(&format!("{}.json", j.id), &serde_json::to_vec_pretty(j)?)
     }
+    pub fn reset<B: Backend>(
+        &self,
+        backend: &mut B,
+        key: &str,
+        experimental: bool,
+    ) -> Result<Value> {
+        self.apply(
+            backend,
+            &BTreeMap::from([(key.into(), Snapshot::absent())]),
+            experimental,
+        )
+    }
     pub fn apply<B: Backend>(
         &self,
         backend: &mut B,
         settings: &BTreeMap<String, Snapshot>,
         experimental: bool,
     ) -> Result<Value> {
-        let state = secure_fs::State::open(&self.root)?;
-        // Validate the entire profile and capture all previous values before the first write.
-        let mut changes = Vec::new();
+        let mut validated = Vec::new();
         for (key, value) in settings {
             let s = find(key)?;
             if !value.consistent() {
@@ -671,11 +680,16 @@ impl Store {
             if let Some(v) = &value.value {
                 validate(s, v, experimental)?;
             }
+            validated.push((s, value));
+        }
+        let state = secure_fs::State::open(&self.root)?;
+        let mut changes = Vec::new();
+        for (s, value) in validated {
             let before = backend.read(s)?;
             validate_stored(s, &before)?;
             if before != *value {
                 changes.push(Change {
-                    key: key.clone(),
+                    key: s.id.into(),
                     before,
                     after: value.clone(),
                 });
@@ -1014,6 +1028,50 @@ mod tests {
         assert!(parse("dock.autohide", "evet", false).is_err());
         assert!(parse("dock.autohide-delay", "0", false).is_err());
         assert_eq!(parse("dock.autohide", "true", false).unwrap(), json!(true));
+    }
+    #[test]
+    fn reset_removes_one_override_and_undo_restores_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store {
+            root: dir.path().join("state"),
+        };
+        let mut mock = Mock::default();
+        mock.values
+            .insert("dock.size".into(), Snapshot::from_value(json!(60)));
+        mock.values
+            .insert("dock.autohide".into(), Snapshot::from_value(json!(true)));
+        let original = mock.values.clone();
+        let result = store.reset(&mut mock, "dock.size", false).unwrap();
+        assert_eq!(mock.values["dock.size"], Snapshot::absent());
+        assert_eq!(mock.values["dock.autohide"], original["dock.autohide"]);
+        assert_eq!(result["settings"], json!(["dock.size"]));
+        let repeated = store.reset(&mut mock, "dock.size", false).unwrap();
+        assert_eq!(repeated["changed"], false);
+        assert_eq!(mock.writes, 1);
+        assert_eq!(mock.restarts, [BTreeSet::from(["Dock".into()])]);
+        store
+            .undo(&mut mock, result["operation"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(mock.values, original);
+    }
+    #[test]
+    fn reset_validates_keys_before_creating_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store {
+            root: dir.path().join("state"),
+        };
+        let mut mock = Mock::default();
+        assert!(store.reset(&mut mock, "dock.unknown", true).is_err());
+        assert_eq!(
+            store
+                .reset(&mut mock, "dock.static-only", false)
+                .unwrap_err()
+                .code,
+            "experimental_required"
+        );
+        assert!(!store.root.exists());
+        assert_eq!(mock.writes, 0);
+        assert!(store.reset(&mut mock, "dock.static-only", true).is_ok());
     }
     #[test]
     fn restores_absent_key_and_consolidates_restarts() {

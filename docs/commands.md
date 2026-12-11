@@ -572,6 +572,14 @@ Read one setting
 
 Requirements: macOS 14+ on Apple Silicon.
 
+## mac settings reset
+
+Remove one preference override and record its previous value
+
+    mac settings reset [OPTIONS] <key>
+
+Requirements: macOS 14+ on Apple Silicon.
+
 ## mac settings set
 
 Change one setting and record its previous value

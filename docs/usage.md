@@ -146,3 +146,7 @@ Use `mac power awake 1h30m` or `mac power awake 5400` to prevent idle system sle
 ## Status
 
 `mac status --only battery,volume` queries just the battery and volume. Available components are `battery`, `display` and `volume`.
+
+## Reset a setting
+
+`mac settings reset dock.size` removes the Dock size override. Restore it with `mac settings undo OPERATION_ID`. Experimental settings require `--experimental`.

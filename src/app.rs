@@ -310,6 +310,9 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
         ["settings", "history"] => settings::Store::user()?.history(number(m, "limit")),
         ["settings", "get"] => settings::get(text(m, "key")),
         ["settings", "set"] => settings::set(text(m, "key"), text(m, "value"), exp),
+        ["settings", "reset"] => {
+            settings::Store::user()?.reset(&mut settings::MacBackend, text(m, "key"), exp)
+        }
         ["settings", "undo"] => {
             settings::Store::user()?.undo(&mut settings::MacBackend, text(m, "operation"))
         }

@@ -502,6 +502,13 @@ fn settings_command() -> Command {
     )
     .subcommand(leaf("get", "Read one setting").arg(pos("key")))
     .subcommand(
+        leaf(
+            "reset",
+            "Remove one preference override and record its previous value",
+        )
+        .arg(pos("key")),
+    )
+    .subcommand(
         leaf("set", "Change one setting and record its previous value")
             .arg(pos("key"))
             .arg(pos("value")),
@@ -679,6 +686,7 @@ mod tests {
             "music previous",
             "weather",
             "calendar today",
+            "settings reset",
             "settings undo",
             "keyboard brightness set",
             "notes read",
