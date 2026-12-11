@@ -351,6 +351,9 @@ pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
             )?;
             Ok(json!({"requested":action}))
         }
+        ["capture", "text"] => capture_text(text(m, "mode"), capture_png, |path| {
+            native::call("ocr", json!({"path":path}))
+        }),
         ["capture", "screenshot"] => screenshot(m),
         ["capture", "ocr"] => native::call("ocr", json!({"path":absolute(text(m,"path"))?})),
         ["clipboard", "write"] => {
@@ -608,8 +611,32 @@ fn screenshot(m: &ArgMatches) -> Result<Value> {
             )?
     };
     let captured = temporary.path().join("capture.png");
+    capture_png(text(m, "mode"), &captured)?;
+    if clipboard {
+        native::call("clipboard.image", json!({"path":captured}))?;
+    } else {
+        publish_capture(&captured, &path)?;
+    }
+    Ok(if clipboard {
+        json!({"copied":true})
+    } else {
+        json!({"saved":path})
+    })
+}
+fn capture_text(
+    mode: &str,
+    capture: impl FnOnce(&str, &Path) -> Result<()>,
+    recognize: impl FnOnce(&Path) -> Result<Value>,
+) -> Result<Value> {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("capture.png");
+    capture(mode, &path)?;
+    recognize(&path)
+}
+
+fn capture_png(mode: &str, captured: &Path) -> Result<()> {
     let mut args = vec!["-x".into(), "-t".into(), "png".into()];
-    match text(m, "mode") {
+    match mode {
         "region" => args.push("-i".into()),
         "window" => {
             args.push("-i".into());
@@ -624,19 +651,10 @@ fn screenshot(m: &ArgMatches) -> Result<Value> {
         None,
         Duration::from_secs(120),
     )?;
-    if !captured.is_file() || fs::metadata(&captured)?.len() == 0 {
+    if !captured.is_file() || fs::metadata(captured)?.len() == 0 {
         return Err(Error::new("cancelled","No screenshot was saved. Capture may have been cancelled or permission may be missing."));
     }
-    if clipboard {
-        native::call("clipboard.image", json!({"path":captured}))?;
-    } else {
-        publish_capture(&captured, &path)?;
-    }
-    Ok(if clipboard {
-        json!({"copied":true})
-    } else {
-        json!({"saved":path})
-    })
+    Ok(())
 }
 fn publish_capture(source: &Path, destination: &Path) -> Result<()> {
     #[cfg(unix)]
@@ -838,6 +856,34 @@ fn menu() -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn capture_text_cleans_up_on_every_exit() {
+        for outcome in ["cancel", "ocr_error", "success"] {
+            let mut saved = PathBuf::new();
+            let result = capture_text(
+                "region",
+                |mode, path| {
+                    assert_eq!(mode, "region");
+                    saved = path.to_owned();
+                    fs::write(path, "image")?;
+                    if outcome == "cancel" {
+                        return Err(Error::invalid("cancel"));
+                    }
+                    Ok(())
+                },
+                |path| {
+                    assert_ne!(outcome, "cancel");
+                    assert!(path.exists());
+                    if outcome == "ocr_error" {
+                        return Err(Error::invalid("ocr"));
+                    }
+                    Ok(json!("İstanbul"))
+                },
+            );
+            assert!(!saved.parent().unwrap().exists());
+            assert_eq!(result.is_ok(), outcome == "success");
+        }
+    }
     #[test]
     fn keyboard_alias_requests() {
         for (line, action, value) in [

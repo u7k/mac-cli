@@ -668,6 +668,14 @@ Capture a screen, region, or window
 
 Requirements: Screen Recording permission for screenshots.
 
+## mac capture text
+
+Recognize text directly from the screen
+
+    mac capture text [OPTIONS]
+
+Requirements: Screen Recording permission for screenshots.
+
 ## mac capture ocr
 
 Recognize text in an image file

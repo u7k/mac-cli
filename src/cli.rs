@@ -321,6 +321,13 @@ pub fn command() -> Command {
                         .arg(opt("file", "Output PNG path").conflicts_with("clipboard"))
                         .arg(flag("clipboard", "Copy the image to the clipboard")),
                 )
+                .subcommand(
+                    leaf("text", "Recognize text directly from the screen").arg(
+                        opt("mode", "Capture mode")
+                            .value_parser(["screen", "region", "window"])
+                            .default_value("region"),
+                    ),
+                )
                 .subcommand(leaf("ocr", "Recognize text in an image file").arg(pos("path"))),
         )
         .subcommand(

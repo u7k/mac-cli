@@ -135,3 +135,7 @@ Names must match exactly. For duplicate names or an Unknown device, use the nume
 ## Keep awake
 
 Use `mac power awake 1h30m` or `mac power awake 5400` to prevent idle system sleep for 90 minutes. Combine whole hours, minutes and seconds in that order. Press Ctrl-C to stop early.
+
+## Screen text
+
+`mac capture text` reads text from a selected region. Use `--mode screen` or `--mode window` for other captures. The temporary PNG is removed after recognition or cancellation. The clipboard stays unchanged.
