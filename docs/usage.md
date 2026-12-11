@@ -139,3 +139,7 @@ Use `mac power awake 1h30m` or `mac power awake 5400` to prevent idle system sle
 ## Screen text
 
 `mac capture text` reads text from a selected region. Use `--mode screen` or `--mode window` for other captures. The temporary PNG is removed after recognition or cancellation. The clipboard stays unchanged.
+
+## Status
+
+`mac status --only battery,volume` queries just the battery and volume. Available components are `battery`, `display` and `volume`.

@@ -125,32 +125,38 @@ fn level_args(op: &str, path: &[String], m: &ArgMatches, input: bool) -> Value {
     }
     args
 }
-fn summary() -> Value {
+fn summary(only: &[String], mut call: impl FnMut(&str, Value) -> Result<Value>) -> Value {
     let mut result = Map::new();
     for (name, op, args) in [
         ("battery", "battery", json!({})),
         ("display", "brightness", json!({"action":"get"})),
         ("volume", "audio.level", json!({"action":"get"})),
     ] {
+        if !only.is_empty() && !only.iter().any(|item| item == name) {
+            continue;
+        }
         result.insert(
             name.into(),
-            match native::call(op, args) {
+            match call(op, args) {
                 Ok(v) => v,
                 Err(e) => json!({"status":"Unavailable","reason":e.message}),
             },
         );
     }
-    result.insert(
-        "help".into(),
-        json!("Run mac menu, mac commands, or mac <group> --help."),
-    );
+    if only.is_empty() {
+        result.insert(
+            "help".into(),
+            json!("Run mac menu, mac commands, or mac <group> --help."),
+        );
+    }
     Value::Object(result)
 }
 pub fn execute(path: &[String], m: &ArgMatches) -> Result<Value> {
     let p = path.iter().map(String::as_str).collect::<Vec<_>>();
     let exp = m.get_flag("experimental");
     match p.as_slice() {
-        [] | ["status"] => Ok(summary()),
+        [] => Ok(summary(&[], native::call)),
+        ["status"] => Ok(summary(&strings(m, "only"), native::call)),
         ["doctor"] => native::call("doctor", json!({})),
         ["commands"] => {
             let rows=cli::leaves(&cli::command(),vec![]).into_iter().map(|(path,c)| {
@@ -882,6 +888,24 @@ mod tests {
             );
             assert!(!saved.parent().unwrap().exists());
             assert_eq!(result.is_ok(), outcome == "success");
+        }
+    }
+    #[test]
+    fn status_only_skips_unrequested_workers() {
+        let m = cli::parse(["mac", "status", "--only", "battery,volume"]).unwrap();
+        let mut calls = Vec::new();
+        let data = summary(
+            &strings(m.subcommand_matches("status").unwrap(), "only"),
+            |op, _| {
+                calls.push(op.to_owned());
+                Err(Error::invalid("missing"))
+            },
+        );
+        assert_eq!(calls, ["battery", "audio.level"]);
+        assert_eq!(data["volume"]["reason"], "missing");
+        assert_eq!(data.as_object().unwrap().len(), 2);
+        for bad in ["", "display,", "disk"] {
+            assert!(cli::parse(["mac", "status", "--only", bad]).is_err());
         }
     }
     #[test]

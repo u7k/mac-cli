@@ -128,7 +128,13 @@ pub fn command() -> Command {
         .arg(flag("plain", "Use plain output without decorative bars").global(true))
         .arg(flag("yes", "Confirm the explicitly requested destructive action").global(true))
         .arg(flag("experimental", "Allow experimental settings").global(true))
-        .subcommand(leaf("status", "Show a system overview"))
+        .subcommand(
+            leaf("status", "Show a system overview").arg(
+                opt("only", "Comma-separated components to query")
+                    .value_delimiter(',')
+                    .value_parser(["battery", "display", "volume"]),
+            ),
+        )
         .subcommand(leaf("menu", "Browse and run commands interactively"))
         .subcommand(leaf("commands", "List commands and capability information"))
         .subcommand(leaf(
